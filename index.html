@@ -45,12 +45,13 @@ body.touch .tb{display:flex}
 </style></head><body>
 <div id=toast></div><div id=joy></div>
 
-<div id=menu class="scr on"><h1><b>PROJECT</b> <i>STRIKE</i></h1><div class=sub>Desert Strike · 5v5 Team Deathmatch · first to 30</div>
+<div id=menu class="scr on"><h1><b>PROJECT</b> <i>STRIKE</i></h1><div class=sub>5v5 Team Deathmatch · first to 30</div>
  <div class=card><input id=nm maxlength=14 placeholder="Your callsign" autocomplete=off>
  <button class=pri onclick="go('pub')">Quick play (online)</button>
  <button onclick="go('solo')">Single player (vs bots)</button>
  <div class=row><button onclick="go('create')">Create room</button><button onclick="show('join')">Join room</button></div>
- <button onclick="showProf()">Profile</button></div></div>
+ <button onclick="showProf()">Profile</button></div>
+ <div class=sub style="font-size:11px;max-width:92vw;text-align:center;letter-spacing:.04em">Map: “LOWPOLY | FPS | TDM | GAME | MAP” by ResoForge / Space_One · <a style="color:#8b93a7" href="https://sketchfab.com/3d-models/lowpoly-fps-tdm-game-map-by-resoforge-d41a19f699ea421a9aa32b407cb7537b" target=_blank rel=noopener>Sketchfab</a> · CC BY 4.0</div></div>
 
 <div id=join class=scr><div class=card><h2>Join a room</h2><input id=cd maxlength=5 placeholder="5-letter room code" style="text-transform:uppercase;text-align:center" autocomplete=off>
  <button class=pri onclick="go('join')">Join room</button><button onclick="show('menu')">Back</button></div></div>
@@ -83,6 +84,7 @@ body.touch .tb{display:flex}
  <div class=tb id=bS style="left:16px;bottom:120px;width:54px;height:54px">SPRINT</div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 const $=s=>document.querySelector(s),touch='ontouchstart' in window||navigator.maxTouchPoints>0;
 if(touch)document.body.classList.add('touch');
@@ -117,17 +119,37 @@ function beep(f,d,v=.15,ty='square'){try{const a=au(),t=a.currentTime,o=a.create
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xa9c8e6);scene.fog=new THREE.Fog(0xddcfae,35,125);
 const cam=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,200);cam.rotation.order='YXZ';scene.add(cam);
 const ren=new THREE.WebGLRenderer({antialias:!touch});ren.setPixelRatio(Math.min(devicePixelRatio,touch?1.25:2));ren.setSize(innerWidth,innerHeight);document.body.prepend(ren.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff,0xb08a55,.95));const sun=new THREE.DirectionalLight(0xfff0d0,.7);sun.position.set(30,50,20);scene.add(sun);
+const hemi=new THREE.HemisphereLight(0xffffff,0xb08a55,.95);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff0d0,.7);sun.position.set(30,50,20);scene.add(sun);
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
-let mapG,boxes=[];
-function buildMap(map){if(mapG)scene.remove(mapG);mapG=new THREE.Group();boxes=[];
+let mapG,boxes=[],mapB={minx:-48.5,maxx:48.5,minz:-48.5,maxz:48.5},mapReady=true,mapName='',curGlb=null,mapGen=0,bgrid=new Map();
+const GCs=4,gk=(ix,iz)=>(ix+500)*1000+(iz+500),STEP=.5;
+function indexBoxes(){bgrid=new Map();boxes.forEach(b=>{for(let ix=Math.floor(b.x0/GCs);ix<=Math.floor(b.x1/GCs);ix++)for(let iz=Math.floor(b.z0/GCs);iz<=Math.floor(b.z1/GCs);iz++){const k=gk(ix,iz);let a=bgrid.get(k);if(!a)bgrid.set(k,a=[]);a.push(b)}})}
+let nst=0;function near(x,z){const out=[],st=++nst,cx=Math.floor(x/GCs),cz=Math.floor(z/GCs);
+ for(let i=-1;i<=1;i++)for(let k=-1;k<=1;k++){const a=bgrid.get(gk(cx+i,cz+k));if(a)for(const b of a)if(b.s!==st){b.s=st;out.push(b)}}return out}
+function setEnv(glb){if(glb){scene.background=new THREE.Color(0xb3d0ec);scene.fog=new THREE.Fog(0xc9d6e4,45,150);hemi.intensity=.8;sun.intensity=.75}
+ else{scene.background=new THREE.Color(0xa9c8e6);scene.fog=new THREE.Fog(0xddcfae,35,125);hemi.intensity=.95;sun.intensity=.7}}
+function buildMap(map){
+ boxes=map.boxes.map(([x,z,w,d,h,t,y0])=>({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,h,y0:y0||0,t,s:0}));indexBoxes();mapB=map.bounds;mapName=map.name||'';
+ if(map.glb&&map.glb===curGlb&&mapG&&mapReady)return; // same map already loaded (e.g. after reconnect)
+ if(mapG)scene.remove(mapG);mapG=new THREE.Group();scene.add(mapG);curGlb=map.glb||null;setEnv(!!map.glb);const gen=++mapGen;
+ if(map.glb)loadGLB(map,gen);else{mapReady=true;desertVisual(map)}}
+function groundPlane(c,y){const g=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshLambertMaterial({color:c}));g.rotation.x=-Math.PI/2;g.position.y=y;mapG.add(g)}
+function blocksVisual(){groundPlane(0x6f6a5e,-.3);const n=boxes.length,im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xb7a98a}),n),d=new THREE.Object3D();
+ boxes.forEach((b,i)=>{d.position.set((b.x0+b.x1)/2,(b.y0+b.h)/2,(b.z0+b.z1)/2);d.scale.set(b.x1-b.x0,b.h-b.y0,b.z1-b.z0);d.updateMatrix();im.setMatrixAt(i,d.matrix)});mapG.add(im);mapReady=true}
+function loadGLB(map,gen){mapReady=false;
+ if(!THREE.GLTFLoader){toast('Map loader unavailable - using simple blocks');return blocksVisual()}
+ toast('Loading map…');
+ new THREE.GLTFLoader().load(map.glb,g=>{if(gen!==mapGen)return;
+  g.scene.traverse(o=>{if(o.isMesh){const m=o.material; // keep the model's colours, but use cheap Lambert shading for phones
+   o.material=new THREE.MeshLambertMaterial({color:m.color,side:m.side});m.dispose();o.matrixAutoUpdate=false;o.updateMatrix()}});
+  groundPlane(0x6f6a5e,-.3);mapG.add(g.scene);mapReady=true;toast('Map ready')},null,()=>{if(gen!==mapGen)return;toast('Could not load the map model - using simple blocks');blocksVisual()})}
+function desertVisual(map){
  const L=(c,w,d,h,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);mapG.add(m)};
  L(0xd2b27a,100,100,.02,0,0,0);L(0x6a1a22,40,10,.04,0,.02,-44);L(0x13386a,40,10,.04,0,.02,44); // sand + team spawn pads
  const pal=[0x8a3b2a,0x2d5a8a,0x4a6b3a,0xa8742a];
- map.forEach(([x,z,w,d,h,t],i)=>{L(t==0?0xcdb98f:t==1?pal[i%4]:0x8d8f94,w,d,h,x,h/2,z);
-  if(t==0)L(0x8f7c58,w+.4,d+.4,.4,x,h+.2,z); if(t==1)L(0x222222,w,d,.1,x,h+.05,z);
-  boxes.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,h})});
- scene.add(mapG)}
+ map.boxes.forEach(([x,z,w,d,h,t],i)=>{L(t==0?0xcdb98f:t==1?pal[i%4]:0x8d8f94,w,d,h,x,h/2,z);
+  if(t==0)L(0x8f7c58,w+.4,d+.4,.4,x,h+.2,z); if(t==1)L(0x222222,w,d,.1,x,h+.05,z)});
+}
 function mkPlayer(team){const g=new THREE.Group(),c=team=='red'?0xff2d3d:0x1e90ff;
  const add=(geo,col,x,y,z)=>{const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:col}));m.position.set(x,y,z);g.add(m)};
  add(new THREE.BoxGeometry(.5,.8,.3),0x2b2b2b,0,.4,0);add(new THREE.BoxGeometry(.62,.65,.36),c,0,1.12,0);add(new THREE.SphereGeometry(.2,8,6),0xd9a77a,0,1.6,0);add(new THREE.BoxGeometry(.1,.12,.6),0x111111,.3,1.15,-.35);
@@ -166,7 +188,7 @@ function leave(quiet){intent=true;clearTimeout(connTimer);try{send({t:'leave'});
 function backLobby(){st=lob&&lob.pub?'mm':'lobby';renderLobby();show(st)}
 function renderLobby(){if(!lob)return;const t=x=>lob.players.filter(p=>p.team==x).map(p=>`<div>${esc(p.name)}${p.id==lob.host?' ★':''}${p.id==me?' (you)':''}${p.off?' (reconnecting…)':''}</div>`).join('')||'<div class=sub>Empty</div>';
  $('#lc').textContent=lob.code;$('#lr').innerHTML='<h3>RED FORCE</h3>'+t('red');$('#lb').innerHTML='<h3>BLUE FORCE</h3>'+t('blue');
- $('#sb').style.display=lob.host==me?'':'none';$('#bt').style.display=lob.host==me?'':'none';$('#bt').textContent='Fill empty slots with BOTS: '+(lob.bots?'ON':'OFF');$('#lh').textContent=lob.host==me?'You are the host. Share the code, then start. Bots are always labelled [BOT].':'Waiting for the host to start.';
+ $('#sb').style.display=lob.host==me?'':'none';$('#bt').style.display=lob.host==me?'':'none';$('#bt').textContent='Fill empty slots with BOTS: '+(lob.bots?'ON':'OFF');$('#lh').textContent=(lob.host==me?'You are the host. Share the code, then start. Bots are always labelled [BOT].':'Waiting for the host to start.')+(mapName?'  Map: '+mapName:'');
  $('#mmc').textContent=lob.players.length+' / 10 players found'}
 
 function on(m){switch(m.t){
@@ -215,7 +237,7 @@ function reload(){const w=WP[cur];if(!P.alive||P.ammo[cur]>=w.m||(rlW==cur&&perf
 
 // ---------- input ----------
 const locked=()=>document.pointerLockElement==ren.domElement;
-function resume(){if(touch){try{const d=document.documentElement;d.requestFullscreen&&d.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{});navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}}show('');$('#pause').classList.remove('on');if(!touch)ren.domElement.requestPointerLock()}
+function resume(){if(!mapReady){toast('Map is still loading - wait a moment');return}if(touch){try{const d=document.documentElement;d.requestFullscreen&&d.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{});navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}}show('');$('#pause').classList.remove('on');if(!touch)ren.domElement.requestPointerLock()}
 document.addEventListener('pointerlockchange',()=>{if(!locked()&&st=='play'&&!touch){$('#pt').textContent='Paused';show('pause')}});
 addEventListener('keydown',e=>{keys[e.code]=true;if(st!='play')return;if(e.code=='KeyR')reload();if(e.code>='Digit1'&&e.code<='Digit5')switchTo(+e.code[5]-1);if(e.code=='Space')e.preventDefault()});
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -239,13 +261,13 @@ $('#pause').addEventListener('touchend',()=>{});
 
 // ---------- movement / collision ----------
 const R=.4;
-function solve(nx,nz,feet){for(const b of boxes){if(feet>=b.h-.05)continue;if(nx>b.x0-R&&nx<b.x1+R&&nz>b.z0-R&&nz<b.z1+R){
+function solve(nx,nz,feet){for(const b of near(nx,nz)){if(feet>=b.h-STEP||feet+1.75<=b.y0+.02)continue;if(nx>b.x0-R&&nx<b.x1+R&&nz>b.z0-R&&nz<b.z1+R){
  const dx=Math.min(nx-(b.x0-R),b.x1+R-nx),dz=Math.min(nz-(b.z0-R),b.z1+R-nz);
  if(dx<dz)nx+=nx<(b.x0+b.x1)/2?-dx:dx;else nz+=nz<(b.z0+b.z1)/2?-dz:dz}}return[nx,nz]}
-function groundAt(x,z,feet){let g=0;for(const b of boxes)if(x>b.x0-.2&&x<b.x1+.2&&z>b.z0-.2&&z<b.z1+.2&&feet>=b.h-.35)g=Math.max(g,b.h);return g}
+function groundAt(x,z,feet){let g=0;for(const b of near(x,z))if(x>b.x0-.2&&x<b.x1+.2&&z>b.z0-.2&&z<b.z1+.2&&feet>=b.h-STEP)g=Math.max(g,b.h);return g}
 function step(dt){let kx=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x,kz=(keys.KeyS?1:0)-(keys.KeyW?1:0)+joy.y;const l=Math.hypot(kx,kz);if(l>1){kx/=l;kz/=l}
  const run=(keys.ShiftLeft||sprintT)&&kz<0,sp=(run?7.5:5)*(aim?.6:1),s=Math.sin(P.yaw),c=Math.cos(P.yaw);
- let nx=P.x+(kx*c+kz*s)*sp*dt,nz=P.z+(-kx*s+kz*c)*sp*dt;[nx,nz]=solve(nx,nz,P.y);P.x=Math.max(-48.5,Math.min(48.5,nx));P.z=Math.max(-48.5,Math.min(48.5,nz));
+ let nx=P.x+(kx*c+kz*s)*sp*dt,nz=P.z+(-kx*s+kz*c)*sp*dt;[nx,nz]=solve(nx,nz,P.y);P.x=Math.max(mapB.minx+.5,Math.min(mapB.maxx-.5,nx));P.z=Math.max(mapB.minz+.5,Math.min(mapB.maxz-.5,nz));
  const g=groundAt(P.x,P.z,P.y);if(P.ground&&keys.Space){P.vy=7;P.ground=false}P.vy-=20*dt;P.y+=P.vy*dt;
  if(P.y<=g){P.y=g;P.vy=0;P.ground=true}else if(P.y>g+.05)P.ground=false;
  fov+=((aim?(cur==2?22:58):(run?80:75))-fov)*Math.min(1,dt*12);}
@@ -260,5 +282,5 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   for(const id in rem){const r=rem[id];r.g.position.x+=(r.tx-r.g.position.x)*.35;r.g.position.y+=(r.ty-r.g.position.y)*.35;r.g.position.z+=(r.tz-r.g.position.z)*.35;r.g.rotation.y=r.yaw}}
  for(let i=fx.length-1;i>=0;i--)if(now>fx[i].t){scene.remove(fx[i].o);fx.splice(i,1)}
  ren.render(scene,cam)}
-buildMap([]);pickW(0);requestAnimationFrame(loop);
+buildMap({boxes:[],bounds:mapB,glb:null,name:''});pickW(0);requestAnimationFrame(loop);
 </script></body></html>
