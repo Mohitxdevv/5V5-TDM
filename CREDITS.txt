@@ -1,0 +1,5 @@
+Map: "LOWPOLY | FPS | TDM | GAME | MAP by ResoForge"
+Author: Space_One (https://sketchfab.com/aslbekburonbey)
+Source: https://sketchfab.com/3d-models/lowpoly-fps-tdm-game-map-by-resoforge-d41a19f699ea421a9aa32b407cb7537b
+License: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+Changes made: scaled x3.5, meshes merged per material, converted for use in PROJECT STRIKE (collision data generated from the geometry).

@@ -1,19 +1,48 @@
 // PROJECT STRIKE - authoritative game server (Node.js + ws). Serves index.html and WebSocket on one port.
-const http = require('http'), path = require('path'), express = require('express');
+const http = require('http'), fs = require('fs'), path = require('path'), express = require('express');
 const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 10000;
 const app = express(); app.disable('x-powered-by');
 app.get('/health', (q, r) => r.json({ status: 'ok', rooms: rooms.size, uptime: Math.round(process.uptime()) }));
+// map model files (flat layout: map-<name>.glb). Only safe names are served.
+app.get(/^\/map-([\w-]+)\.glb$/, (q, r) => r.sendFile(path.join(__dirname, 'map-' + q.params[0] + '.glb'), { maxAge: '7d' }, e => e && !r.headersSent && r.sendStatus(404)));
 app.get(['/', '/index.html'], (q, r) => r.sendFile(path.join(__dirname, 'index.html')));
 const srv = http.createServer(app);
 const wss = new WebSocketServer({ server: srv, maxPayload: 2048 }); // same port/domain as the website
 
-// ---- DESERT STRIKE map: [centerX, centerZ, width, depth, height, type] 0=building 1=container 2=concrete
-const HALF = [[0,0,12,10,5,0],[-20,-10,12,2.5,2.6,1],[-20,-14,12,2.5,2.6,1],[22,-12,2.5,12,2.6,1],[-8,-26,8,1,1,2],
-  [10,-28,8,1,1,2],[-30,-30,14,10,4.5,0],[30,-35,2,10,3,2],[0,-18,6,1,1,2],[-38,-5,2.5,10,2.6,1],[14,-8,3,3,1,2],[-12,-36,3,3,2.6,1]];
-const MAP = [...HALF, ...HALF.filter(b => b[0] || b[1]).map(([x,z,w,d,h,t]) => [-x,-z,w,d,h,t]), // point-mirrored: fair for both teams
-  [0,-50,100,1,6,2],[0,50,100,1,6,2],[-50,0,1,100,6,2],[50,0,1,100,6,2]];
-const BOX = MAP.map(([x,z,w,d,h]) => ({ mn: [x-w/2,0,z-d/2], mx: [x+w/2,h,z+d/2] }));
+// ---- MAP: loaded from map-<name>.json. Choose with env MAP (default lowpoly-tdm). MAP=desert-strike restores the original map.
+// boxes: [centerX, centerZ, width, depth, topY, type, bottomY(optional)]
+const MAPNAME = /^[\w-]+$/.test(process.env.MAP || '') ? process.env.MAP : 'lowpoly-tdm';
+const MAPDEF = JSON.parse(fs.readFileSync(path.join(__dirname, 'map-' + MAPNAME + '.json'), 'utf8'));
+const MAP = { name: MAPDEF.name, glb: MAPDEF.glb, bounds: MAPDEF.bounds, boxes: MAPDEF.boxes, credit: MAPDEF.credit || '' }; // sent to clients
+const BB = MAPDEF.bounds, STEP = .5;
+const BOX = MAPDEF.boxes.map(([x,z,w,d,h,t,y0 = 0]) => ({ mn: [x-w/2,y0,z-d/2], mx: [x+w/2,h,z+d/2] }));
+// 2D spatial grid so shots/bots only test boxes near the ray
+const GC = 4, GW = Math.ceil((BB.maxx - BB.minx) / GC) + 2, GH = Math.ceil((BB.maxz - BB.minz) / GC) + 2;
+const cxi = x => Math.max(0, Math.min(GW-1, Math.floor((x - BB.minx) / GC) + 1)), czi = z => Math.max(0, Math.min(GH-1, Math.floor((z - BB.minz) / GC) + 1));
+const GRID = Array.from({ length: GW * GH }, () => []);
+BOX.forEach((b, i) => { for (let x = cxi(b.mn[0]); x <= cxi(b.mx[0]); x++) for (let z = czi(b.mn[2]); z <= czi(b.mx[2]); z++) GRID[z*GW+x].push(i); });
+const seen = new Uint32Array(BOX.length); let stamp = 0;
+function wallT(o, d, maxT) { // distance to the nearest wall along ray (2D grid walk), or maxT
+  let best = maxT, ix = cxi(o[0]), iz = czi(o[2]); const st = ++stamp;
+  const sx = d[0] > 0 ? 1 : -1, sz = d[2] > 0 ? 1 : -1, ax = Math.abs(d[0]), az = Math.abs(d[2]);
+  const tdx = ax < 1e-9 ? 1e9 : GC / ax, tdz = az < 1e-9 ? 1e9 : GC / az;
+  let tmx = ax < 1e-9 ? 1e9 : (BB.minx + (ix - 1 + (sx > 0 ? 1 : 0)) * GC - o[0]) / d[0], tmz = az < 1e-9 ? 1e9 : (BB.minz + (iz - 1 + (sz > 0 ? 1 : 0)) * GC - o[2]) / d[2];
+  for (;;) {
+    for (const i of GRID[iz*GW+ix]) { if (seen[i] === st) continue; seen[i] = st; const b = BOX[i], t = rayBox(o, d, b.mn, b.mx); if (t !== null && t < best) best = t; }
+    const tn = Math.min(tmx, tmz); if (tn >= best) break;
+    if (tmx < tmz) { ix += sx; tmx += tdx; } else { iz += sz; tmz += tdz; }
+    if (ix < 0 || ix >= GW || iz < 0 || iz >= GH) break;
+  }
+  return best;
+}
+function nearBoxes(x, z) { const out = [], st = ++stamp, cx = cxi(x), cz = czi(z);
+  for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { const a = GRID[Math.max(0, Math.min(GH-1, cz+k))*GW + Math.max(0, Math.min(GW-1, cx+i))]; for (const j of a) if (seen[j] !== st) { seen[j] = st; out.push(BOX[j]); } }
+  return out; }
+function insideSolid(x, y, z) { // is a player body inside solid geometry? (same step rules as the client)
+  for (const b of nearBoxes(x, z)) if (x > b.mn[0]+.15 && x < b.mx[0]-.15 && z > b.mn[2]+.15 && z < b.mx[2]-.15 && y < b.mx[1]-STEP && y+1.75 > b.mn[1]+.1) return true;
+  return false;
+}
 
 const W = { // d=damage r=ms between shots p=pellets s=spread m=mag rl=reload ms g=max range
   ar:{d:22,r:100,p:1,s:.015,m:30,rl:2000,g:120}, smg:{d:14,r:65,p:1,s:.03,m:35,rl:1700,g:80},
@@ -47,8 +76,9 @@ function addBots(rm) {
       lastShot:0, lastM:0, ammo:{}, reloadUntil:0, rw:'', bw:BW[id % BW.length], wx:0, wz:0, wt:0, seen:0, px:0, pz:0, pt:0, strafe:1, sw:0 });
   }
 }
-function solveS(x, z) {
-  for (const b of BOX) {
+function solveS(x, z) { // bots walk at ground level: anything taller than a step and lower than head height blocks
+  for (const b of nearBoxes(x, z)) {
+    if (b.mx[1] <= STEP || b.mn[1] >= 1.75) continue;
     const x0 = b.mn[0]-.4, x1 = b.mx[0]+.4, z0 = b.mn[2]-.4, z1 = b.mx[2]+.4;
     if (x > x0 && x < x1 && z > z0 && z < z1) {
       const dx = Math.min(x-x0, x1-x), dz = Math.min(z-z0, z1-z);
@@ -57,6 +87,18 @@ function solveS(x, z) {
   }
   return [x, z];
 }
+function pickWaypoint(p) { // prefer a visible navigation point that leads toward the enemy side
+  const eye = [p.x, .9, p.z], dirZ = p.team === 'red' ? 1 : -1;
+  if (!MAPDEF.nav) { p.wx = rnd(70) - 35; p.wz = dirZ * (rnd(45) - 8); return; }
+  let best = null, bs = -1e9;
+  for (let k = 0; k < 8; k++) {
+    const n = MAPDEF.nav[(Math.random() * MAPDEF.nav.length) | 0], dx = n[0]-p.x, dz = n[1]-p.z, d = Math.hypot(dx, dz);
+    if (d < 3 || d > 28 || wallT(eye, [dx/d, 0, dz/d], d) < d) continue;
+    const sc = dz * dirZ * .6 + rnd(10); if (sc > bs) { bs = sc; best = n; }
+  }
+  if (!best) best = MAPDEF.nav[(Math.random() * MAPDEF.nav.length) | 0];
+  p.wx = best[0]; p.wz = best[1];
+}
 function botTick(rm, p, dt) {
   if (!p.alive) return; const now = Date.now(), eye = [p.x, p.y + 1.6, p.z];
   let tgt = null, tv = null, td = 1e9;
@@ -64,9 +106,8 @@ function botTick(rm, p, dt) {
     if (q.team === p.team || !q.alive) continue;
     const dx = q.x-p.x, dy = q.y+1.2-eye[1], dz = q.z-p.z, dist = Math.hypot(dx, dy, dz);
     if (dist > 60 || dist >= td) continue;
-    const dir = [dx/dist, dy/dist, dz/dist]; let blocked = false;
-    for (const b of BOX) { const t = rayBox(eye, dir, b.mn, b.mx); if (t !== null && t < dist) { blocked = true; break; } }
-    if (!blocked) { tgt = q; td = dist; tv = [dx, dy, dz, dist]; }
+    const dir = [dx/dist, dy/dist, dz/dist];
+    if (wallT(eye, dir, dist) >= dist) { tgt = q; td = dist; tv = [dx, dy, dz, dist]; }
   }
   let mx = 0, mz = 0;
   const turn = ty => { let d = ty - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 8); };
@@ -83,11 +124,11 @@ function botTick(rm, p, dt) {
     }
   } else {
     p.seen = 0; if (p.ammo[p.bw] < W[p.bw].m * .4) reloadW(rm, p, p.bw);
-    if (!p.wt || now > p.wt || Math.hypot(p.wx-p.x, p.wz-p.z) < 2) { p.wx = rnd(70) - 35; p.wz = (p.team === 'red' ? 1 : -1) * (rnd(45) - 8); p.wt = now + 6000 + rnd(4000); }
+    if (!p.wt || now > p.wt || Math.hypot(p.wx-p.x, p.wz-p.z) < 2) { pickWaypoint(p); p.wt = now + 5000 + rnd(3000); }
     const dx = p.wx-p.x, dz = p.wz-p.z, l = Math.hypot(dx, dz) || 1; turn(Math.atan2(-dx, -dz)); mx = dx/l; mz = dz/l;
   }
   if (now > p.pt) { if (!tgt && Math.hypot(p.x-p.px, p.z-p.pz) < .4) p.wt = 0; p.px = p.x; p.pz = p.z; p.pt = now + 1000; }
-  const [nx, nz] = solveS(p.x + mx * 4 * dt, p.z + mz * 4 * dt); p.x = Math.max(-48.5, Math.min(48.5, nx)); p.z = Math.max(-48.5, Math.min(48.5, nz));
+  const [nx, nz] = solveS(p.x + mx * 4 * dt, p.z + mz * 4 * dt); p.x = Math.max(BB.minx + .5, Math.min(BB.maxx - .5, nx)); p.z = Math.max(BB.minz + .5, Math.min(BB.maxz - .5, nz));
 }
 function reloadW(rm, p, w) {
   if (!W[w] || !p.alive || Date.now() < p.reloadUntil || p.ammo[w] >= W[w].m) return;
@@ -100,10 +141,19 @@ function lobby(rm) {
     auto: rm.autoAt ? Math.max(0, rm.autoAt - Date.now()) : 0,
     players:[...rm.pl.values()].map(p => ({ id:p.id, name:p.name, team:p.team, off:!!p.off })) });
 }
+function pickSpawn(rm, p) { // safe predefined point: not next to a teammate, as far from living enemies as possible
+  let best = null, bs = -1;
+  for (const s of MAPDEF.spawns[p.team]) {
+    let ok = true, md = 1e9;
+    for (const q of rm.pl.values()) { if (q === p || !q.alive) continue; const d = Math.hypot(q.x - s[0], q.z - s[1]); if (q.team === p.team) { if (d < 1.6) ok = false; } else md = Math.min(md, d); }
+    const sc = (ok ? 1000 : 0) + Math.min(md, 60) + rnd(4); if (sc > bs) { bs = sc; best = s; }
+  }
+  return best;
+}
 function spawn(rm, p) {
-  p.x = rnd(40) - 20; p.z = p.team === 'red' ? -44 : 44; p.y = 0; p.hp = 100; p.alive = true; p.lastM = Date.now(); p.yaw = p.team === 'red' ? Math.PI : 0; p.pitch = 0;
+  const sp = pickSpawn(rm, p); p.x = sp[0]; p.z = sp[1]; p.y = 0; p.hp = 100; p.alive = true; p.lastM = Date.now(); p.yaw = Math.atan2(p.x, p.z); p.pitch = 0; // face the middle of the map
   p.ammo = {}; for (const k in W) p.ammo[k] = W[k].m; p.reloadUntil = 0; p.rw = '';
-  send(p.ws, { t:'spawn', x:p.x, y:0, z:p.z, yaw: p.team === 'red' ? Math.PI : 0 });
+  send(p.ws, { t:'spawn', x:p.x, y:0, z:p.z, yaw:p.yaw });
 }
 function startMatch(rm) {
   if (rm.state !== 'play') {
@@ -153,7 +203,7 @@ function shoot(rm, p, m) {
   const o = [p.x, p.y + 1.6, p.z], ends = [];
   for (let i = 0; i < w.p; i++) {
     let dir = d.map(v => v + (Math.random() - .5) * 2 * w.s); const L = Math.hypot(...dir); dir = dir.map(v => v / L);
-    let tw = w.g; for (const b of BOX) { const t = rayBox(o, dir, b.mn, b.mx); if (t !== null && t < tw) tw = t; }
+    const tw = wallT(o, dir, w.g);
     let best = null, bt = tw;
     for (const q of rm.pl.values()) {
       if (q === p || !q.alive || q.team === p.team) continue;
@@ -207,7 +257,9 @@ wss.on('connection', ws => {
       const dt = Math.max(.01, (Date.now() - p.lastM) / 1000);
       if ([m.x, m.y, m.z].some(v => typeof v !== 'number' || !isFinite(v))) return;
       const dist = Math.hypot(m.x - p.x, m.z - p.z);
-      if (dist > 9 * dt + 1.5 || Math.abs(m.x) > 49 || Math.abs(m.z) > 49 || m.y < -.1 || m.y > 12) return send(ws, { t:'corr', x:p.x, y:p.y, z:p.z });
+      const bad = dist > 9 * dt + .9 || m.x < BB.minx || m.x > BB.maxx || m.z < BB.minz || m.z > BB.maxz || m.y < -.3 || m.y > 25 || insideSolid(m.x, m.y, m.z)
+        || (dist > 1 && wallT([p.x, p.y + .9, p.z], [(m.x - p.x) / dist, 0, (m.z - p.z) / dist], dist) < dist - .1); // no walking into / through walls
+      if (bad) return send(ws, { t:'corr', x:p.x, y:p.y, z:p.z });
       p.x = m.x; p.y = m.y; p.z = m.z; p.yaw = +m.yaw || 0; p.pitch = +m.pitch || 0; p.lastM = Date.now();
     }
     else if (m.t === 'shoot') shoot(rm, p, m);
@@ -228,4 +280,4 @@ setInterval(() => rooms.forEach(rm => { // 20Hz state broadcast
   bc(rm, { t:'s', tl, sc:rm.sc, p:[...rm.pl.values()].map(q => [q.id, +q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2), +(q.yaw||0).toFixed(2), +(q.pitch||0).toFixed(2), q.hp, q.k, q.d, q.alive ? 1 : 0]) });
 }), 50);
 
-srv.listen(PORT, '0.0.0.0', () => console.log('PROJECT STRIKE listening on port ' + PORT));
+srv.listen(PORT, '0.0.0.0', () => console.log('PROJECT STRIKE listening on port ' + PORT + ' | map: ' + MAP.name + ' (' + BOX.length + ' collision boxes)'));
