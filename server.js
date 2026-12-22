@@ -6,6 +6,7 @@ const app = express(); app.disable('x-powered-by');
 app.get('/health', (q, r) => r.json({ status: 'ok', rooms: rooms.size, uptime: Math.round(process.uptime()) }));
 // map model files (flat layout: map-<name>.glb). Only safe names are served.
 app.get(/^\/map-([\w-]+)\.glb$/, (q, r) => r.sendFile(path.join(__dirname, 'map-' + q.params[0] + '.glb'), { maxAge: '7d' }, e => e && !r.headersSent && r.sendStatus(404)));
+app.get('/crate.glb', (q, r) => r.sendFile(path.join(__dirname, 'crate.glb'), { maxAge: '7d' }, e => e && !r.headersSent && r.sendStatus(404)));
 app.get(['/', '/index.html'], (q, r) => r.sendFile(path.join(__dirname, 'index.html')));
 const srv = http.createServer(app);
 const wss = new WebSocketServer({ server: srv, maxPayload: 2048 }); // same port/domain as the website
@@ -157,7 +158,7 @@ function spawn(rm, p) {
 }
 function startMatch(rm) {
   if (rm.state !== 'play') {
-    if (rm.bots) addBots(rm);
+    if (rm.bots) addBots(rm); clearCrates(rm);
     rm.state = 'play'; rm.sc = { red:0, blue:0 }; rm.endAt = Date.now() + DURATION; rm.autoAt = 0;
     rm.pl.forEach(p => { p.k = 0; p.d = 0; });
     bc(rm, { t:'start' }); rm.pl.forEach(p => spawn(rm, p)); lobby(rm);
@@ -165,7 +166,7 @@ function startMatch(rm) {
 }
 function endMatch(rm) {
   if (rm.state !== 'play') return;
-  rm.state = 'end';
+  rm.state = 'end'; clearCrates(rm);
   const win = rm.sc.red === rm.sc.blue ? 'draw' : rm.sc.red > rm.sc.blue ? 'red' : 'blue';
   const board = [...rm.pl.values()].map(p => ({ name:p.name, team:p.team, k:p.k, d:p.d, id:p.id })).sort((a,b) => b.k - a.k || a.d - b.d);
   bc(rm, { t:'end', win, sc:rm.sc, mvp: board[0] ? board[0].name : '-', board });
@@ -177,11 +178,31 @@ function maybeAuto(rm) { // public rooms auto-start 10s after 2+ players are pre
     setTimeout(() => { rm.autoAt = 0; if (rooms.has(rm.code) && rm.pl.size >= 2) startMatch(rm); else if (rooms.has(rm.code)) lobby(rm); }, 10000);
   }
 }
+// ---- DEATH CRATES: visual marker at an elimination. Server owns the list; clients also expire locally from the remaining time.
+const CRATE_TTL = 12000, CRATE_MAX = 12;
+function groundY(x, y, z) { // surface under the victim (so a crate never floats if they died mid-jump)
+  let g = 0; for (const b of nearBoxes(x, z)) if (x > b.mn[0] && x < b.mx[0] && z > b.mn[2] && z < b.mx[2] && b.mx[1] <= y + .5 && b.mx[1] > g) g = b.mx[1];
+  return g;
+}
+function addCrate(rm, v) {
+  if (!rm.crates) rm.crates = new Map();
+  const id = v.id + ':' + v.d; if (rm.crates.has(id)) return null; // one crate per death, ever
+  if (rm.crates.size >= CRATE_MAX) { const [oid, oc] = rm.crates.entries().next().value; clearTimeout(oc.timer); rm.crates.delete(oid); bc(rm, { t:'cdel', i:oid }); }
+  const c = { i:id, x:+v.x.toFixed(2), y:+groundY(v.x, v.y, v.z).toFixed(2), z:+v.z.toFixed(2), exp:Date.now() + CRATE_TTL };
+  c.timer = setTimeout(() => rm.crates.delete(id), CRATE_TTL); rm.crates.set(id, c);
+  return { i:c.i, x:c.x, y:c.y, z:c.z, t:CRATE_TTL };
+}
+function clearCrates(rm) { if (rm.crates) { rm.crates.forEach(c => clearTimeout(c.timer)); rm.crates.clear(); } }
+function sendCrates(ws, rm) { // late joiner / reconnecting player gets the crates that are still alive
+  if (!rm.crates || !rm.crates.size) return; const now = Date.now();
+  send(ws, { t:'crates', list:[...rm.crates.values()].filter(c => c.exp - now > 500).map(c => ({ i:c.i, x:c.x, y:c.y, z:c.z, t:c.exp - now })) });
+}
 function hurt(rm, a, v, dmg, head) {
+  if (!v.alive) return; // an already-eliminated player can't be eliminated again (no double score / second crate)
   v.hp -= dmg; send(a.ws, { t:'hit', head }); send(v.ws, { t:'dmg' });
   if (v.hp <= 0) {
     v.hp = 0; v.alive = false; v.d++; a.k++; rm.sc[a.team]++;
-    bc(rm, { t:'kill', k:a.name, kt:a.team, kid:a.id, v:v.name, vt:v.team, vid:v.id, w:a.curW, hs:head });
+    bc(rm, { t:'kill', k:a.name, kt:a.team, kid:a.id, v:v.name, vt:v.team, vid:v.id, w:a.curW, hs:head, c:addCrate(rm, v) });
     setTimeout(() => { if (rm.pl.has(v.id) && rm.state === 'play' && !v.off) spawn(rm, v); }, 3000);
     if (rm.sc[a.team] >= TARGET) endMatch(rm);
   }
@@ -189,7 +210,7 @@ function hurt(rm, a, v, dmg, head) {
 function drop(rm, p) { // permanently remove a player (left, or reconnect grace expired)
   clearTimeout(p.dc); byTok.delete(p.token); rm.pl.delete(p.id);
   const n = [...rm.pl.values()].filter(q => !q.bot);
-  if (!n.length) { rooms.delete(rm.code); return; }
+  if (!n.length) { clearCrates(rm); rooms.delete(rm.code); return; }
   if (rm.host === p.id) rm.host = (n.find(q => !q.off) || n[0]).id;
   lobby(rm);
 }
@@ -227,14 +248,14 @@ wss.on('connection', ws => {
       clearTimeout(q.dc); if (q.ws && q.ws !== ws) { try { q.ws.close(); } catch {} }
       q.ws = ws; q.off = false; p = q; rm = q.rm;
       send(ws, { t:'joined', id:p.id, code:rm.code, map:MAP, token:p.token }); lobby(rm);
-      if (rm.state === 'play') { send(ws, { t:'start', resumed:true }); spawn(rm, p); }
+      if (rm.state === 'play') { send(ws, { t:'start', resumed:true }); spawn(rm, p); sendCrates(ws, rm); }
       return;
     }
     if (m.t === 'join' && !rm) {
       const name = String(m.name || 'Player').replace(/[<>&"']/g, '').slice(0, 14) || 'Player';
       if (m.mode === 'join') { rm = rooms.get(String(m.code || '').toUpperCase()); if (!rm) return send(ws, { t:'err', m:'Room not found. Check the code and try again.' }); }
       else if (m.mode === 'pub') { rm = [...rooms.values()].find(r => r.pub && r.pl.size < MAXP && r.state !== 'end'); }
-      if (!rm) { const code = newCode(); rm = { code, pub: m.mode === 'pub', pl: new Map(), state:'lobby', sc:{red:0,blue:0}, autoAt:0, host:0 }; rooms.set(code, rm); }
+      if (!rm) { const code = newCode(); rm = { code, pub: m.mode === 'pub', pl: new Map(), crates: new Map(), state:'lobby', sc:{red:0,blue:0}, autoAt:0, host:0 }; rooms.set(code, rm); }
       if (rm.pl.size >= MAXP) { const bt = [...rm.pl.values()].find(q => q.bot); if (bt) rm.pl.delete(bt.id); }
       if (rm.pl.size >= MAXP) { rm = null; return send(ws, { t:'err', m:'Room is full (5v5).' }); }
       const cnt = { red:0, blue:0 }; rm.pl.forEach(q => cnt[q.team]++);
@@ -246,7 +267,7 @@ wss.on('connection', ws => {
       send(ws, { t:'joined', id:p.id, code:rm.code, map:MAP, token:p.token });
       lobby(rm); maybeAuto(rm);
       if (m.mode === 'solo') { rm.bots = true; startMatch(rm); return; }
-      if (rm.state === 'play') { send(ws, { t:'start' }); spawn(rm, p); }
+      if (rm.state === 'play') { send(ws, { t:'start' }); spawn(rm, p); sendCrates(ws, rm); }
       return;
     }
     if (!rm || !p) return;

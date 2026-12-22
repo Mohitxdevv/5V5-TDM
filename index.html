@@ -154,6 +154,31 @@ function mkPlayer(team){const g=new THREE.Group(),c=team=='red'?0xff2d3d:0x1e90f
  const add=(geo,col,x,y,z)=>{const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:col}));m.position.set(x,y,z);g.add(m)};
  add(new THREE.BoxGeometry(.5,.8,.3),0x2b2b2b,0,.4,0);add(new THREE.BoxGeometry(.62,.65,.36),c,0,1.12,0);add(new THREE.SphereGeometry(.2,8,6),0xd9a77a,0,1.6,0);add(new THREE.BoxGeometry(.1,.12,.6),0x111111,.3,1.15,-.35);
  scene.add(g);return g}
+// ---------- death crates (visual only; the server decides when/where, the client expires them locally) ----------
+const CRATE_CAP=16,CRATE_SCALE=1.2,CRATE_NEAR=22,crates=new Map(),cM=new THREE.Matrix4(),cQ=new THREE.Quaternion(),cP=new THREE.Vector3(),cS=new THREE.Vector3(),UPV=new THREE.Vector3(0,1,0);
+const crateBox=()=>new THREE.BoxGeometry(1.03,.49,.83).translate(0,.245,0);
+// near = detailed chest model (swapped in when crate.glb loads; plain box until then / if it fails), far = cheap box proxy. Each is ONE draw call.
+const crateNear=new THREE.InstancedMesh(crateBox(),new THREE.MeshLambertMaterial({color:0x6a4a2a,emissive:0x1a1006}),CRATE_CAP);
+const crateFar=new THREE.InstancedMesh(crateBox(),new THREE.MeshLambertMaterial({color:0x5b3f24,emissive:0x1a1006}),CRATE_CAP);
+[crateNear,crateFar].forEach(m=>{m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(m)});
+function loadCrateModel(){if(!THREE.GLTFLoader)return;
+ new THREE.GLTFLoader().load('/crate.glb',g=>{let mesh=null;g.scene.traverse(o=>{if(o.isMesh&&!mesh)mesh=o});if(!mesh||!mesh.material.map)return;
+  const t=mesh.material.map;t.encoding=THREE.LinearEncoding;t.anisotropy=1; // the game outputs linear colour, so show the texture as authored
+  crateNear.geometry.dispose();crateNear.geometry=mesh.geometry;crateNear.material.dispose();
+  crateNear.material=new THREE.MeshLambertMaterial({map:t,emissive:0x1a1208,side:THREE.DoubleSide})},null,()=>{})}
+const hash01=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0)/4294967296};
+function addCrate(c){if(crates.has(c.i))return; // same death can never create a second crate
+ if(crates.size>=CRATE_CAP)crates.delete(crates.keys().next().value);
+ const now=performance.now();crates.set(c.i,{x:c.x,y:c.y,z:c.z,yaw:hash01(c.i)*6.283,t0:now,exp:now+c.t})}
+function clearCrates(){crates.clear();crateNear.count=0;crateFar.count=0}
+function updateCrates(now){if(!crates.size){if(crateNear.count||crateFar.count)clearCrates();return}
+ let n=0,f=0;
+ for(const[id,c]of crates){const left=c.exp-now;if(left<=0){crates.delete(id);continue}
+  if(left<2000&&((now/200)|0)%2)continue; // blink during the last 2 seconds
+  const p=Math.min(1,(now-c.t0)/250),sc=1+2.7*Math.pow(p-1,3)+1.7*Math.pow(p-1,2); // short pop-in
+  const dx=c.x-cam.position.x,dz=c.z-cam.position.z,near=dx*dx+dz*dz<CRATE_NEAR*CRATE_NEAR,m=near?crateNear:crateFar;
+  cQ.setFromAxisAngle(UPV,c.yaw);cP.set(c.x,c.y,c.z);cS.setScalar(sc*CRATE_SCALE);cM.compose(cP,cQ,cS);m.setMatrixAt(near?n++:f++,cM)}
+ crateNear.count=n;crateFar.count=f;crateNear.instanceMatrix.needsUpdate=true;crateFar.instanceMatrix.needsUpdate=true}
 // viewmodel
 const vm=new THREE.Group(),vmM=new THREE.Mesh(new THREE.BoxGeometry(.08,.1,1),new THREE.MeshLambertMaterial({color:0x333333})),flash=new THREE.Mesh(new THREE.SphereGeometry(.07,6,6),new THREE.MeshBasicMaterial({color:0xffcc55}));
 vm.add(vmM,flash);cam.add(vm);
@@ -184,7 +209,7 @@ function go(mode){const name=$('#nm').value.trim()||'Player'+(Math.random()*900+
  if(mode=='join'&&code.length!=5)return toast('Enter the 5-letter room code');
  prof.name=name;saveProf();au();tok=tok||(window.crypto&&crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));connect(()=>send({t:'join',name,mode,code,token:tok}))}
 function leave(quiet){intent=true;clearTimeout(connTimer);try{send({t:'leave'});ws&&(ws.onclose=null,ws.close())}catch(e){};tok='';st='menu';P.alive=false;$('#hud').style.display='none';document.exitPointerLock&&document.exitPointerLock();
- for(const k in rem){scene.remove(rem[k].g)}rem={};show('menu');lob=null}
+ for(const k in rem){scene.remove(rem[k].g)}rem={};clearCrates();show('menu');lob=null}
 function backLobby(){st=lob&&lob.pub?'mm':'lobby';renderLobby();show(st)}
 function renderLobby(){if(!lob)return;const t=x=>lob.players.filter(p=>p.team==x).map(p=>`<div>${esc(p.name)}${p.id==lob.host?' ★':''}${p.id==me?' (you)':''}${p.off?' (reconnecting…)':''}</div>`).join('')||'<div class=sub>Empty</div>';
  $('#lc').textContent=lob.code;$('#lr').innerHTML='<h3>RED FORCE</h3>'+t('red');$('#lb').innerHTML='<h3>BLUE FORCE</h3>'+t('blue');
@@ -196,7 +221,7 @@ function on(m){switch(m.t){
  case 'err':toast(m.m);leave();break;
  case 'lobby':roster={};m.players.forEach(p=>roster[p.id]=p);lob=m;lobAt=Date.now();curTeam=(roster[me]||{}).team||'red';
   if(st=='play'||st=='end')break;st=m.pub?'mm':'lobby';renderLobby();show(st);break;
- case 'start':st='play';if(!m.resumed){sc={red:0,blue:0};$('#feed').innerHTML=''}$('#hud').style.display='block';$('#pt').textContent=m.resumed?'Reconnected':'Match started';show('pause');break;
+ case 'start':st='play';if(!m.resumed){clearCrates();sc={red:0,blue:0};$('#feed').innerHTML=''}$('#hud').style.display='block';$('#pt').textContent=m.resumed?'Reconnected':'Match started';show('pause');break;
  case 'spawn':Object.assign(P,{x:m.x,y:m.y,z:m.z,yaw:m.yaw,pitch:0,vy:0,hp:100,alive:true});P.ammo=WP.map(w=>w.m);rlW=-1;
   $('#dead').style.display='none';switchTo(startW);hud();break;
  case 'corr':P.x=m.x;P.y=m.y;P.z=m.z;break;
@@ -213,8 +238,10 @@ function on(m){switch(m.t){
  case 'hit':beep(m.head?1500:900,.06,.2);const h=$('#hm');h.className='on'+(m.head?' hs':'');clearTimeout(on.h);on.h=setTimeout(()=>h.className=m.head?'hs':'',90);break;
  case 'dmg':$('#vig').style.opacity=.9;setTimeout(()=>$('#vig').style.opacity=0,120);break;
  case 'kill':{const f=document.createElement('div');f.innerHTML=`<span class="${m.kt=='red'?'tr':'tb2'}">${esc(m.k)}</span> [${(WP.find(w=>w.id==m.w)||{n:'?'}).n}${m.hs?' ★':''}] <span class="${m.vt=='red'?'tr':'tb2'}">${esc(m.v)}</span>`;
-  $('#feed').appendChild(f);setTimeout(()=>f.remove(),5000);if(m.vid==me)die();if(m.kid==me)beep(500,.12,.2,'triangle');break}
- case 'end':st='end';P.alive=false;document.exitPointerLock&&document.exitPointerLock();$('#hud').style.display='none';
+  $('#feed').appendChild(f);setTimeout(()=>f.remove(),5000);if(m.c)addCrate(m.c);if(m.vid==me)die();if(m.kid==me)beep(500,.12,.2,'triangle');break}
+ case 'crates':m.list.forEach(addCrate);break;
+ case 'cdel':crates.delete(m.i);break;
+ case 'end':clearCrates();st='end';P.alive=false;document.exitPointerLock&&document.exitPointerLock();$('#hud').style.display='none';
   const mine=m.board.find(b=>b.id==me),won=m.win==curTeam;
   prof.m++;if(won)prof.w++;if(mine){prof.k+=mine.k;prof.d+=mine.d}saveProf();
   $('#et').innerHTML=m.win=='draw'?'DRAW':won?'<b>VICTORY</b>':'<i>DEFEAT</i>';
@@ -281,6 +308,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   kick=Math.max(0,kick-dt*8);const rl=rlW==cur&&now<rlUntil;vm.position.z=-.35+kick*.08;vm.rotation.x=rl?-.7:kick*.05;vm.visible=P.alive&&!(aim&&cur==2);
   for(const id in rem){const r=rem[id];r.g.position.x+=(r.tx-r.g.position.x)*.35;r.g.position.y+=(r.ty-r.g.position.y)*.35;r.g.position.z+=(r.tz-r.g.position.z)*.35;r.g.rotation.y=r.yaw}}
  for(let i=fx.length-1;i>=0;i--)if(now>fx[i].t){scene.remove(fx[i].o);fx.splice(i,1)}
+ updateCrates(now);
  ren.render(scene,cam)}
-buildMap({boxes:[],bounds:mapB,glb:null,name:''});pickW(0);requestAnimationFrame(loop);
+buildMap({boxes:[],bounds:mapB,glb:null,name:''});loadCrateModel();pickW(0);requestAnimationFrame(loop);
 </script></body></html>
