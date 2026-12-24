@@ -1,6 +1,7 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>PROJECT STRIKE</title>
+<link rel=preconnect href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel=stylesheet>
 <style>
 :root{--r:#ff2d3d;--b:#1e90ff;--bg:#050506;--p:#101218}
 input{user-select:text;-webkit-user-select:text}
@@ -42,17 +43,71 @@ table{width:100%;border-collapse:collapse}td,th{padding:5px 8px;text-align:left}
 .tb{position:absolute;border-radius:50%;background:#ffffff22;border:2px solid #fff6;color:#fff;font-size:11px;display:none;align-items:center;justify-content:center;pointer-events:auto;text-align:center}
 body.touch .tb{display:flex}
 #joy{position:fixed;width:90px;height:90px;border:2px solid #fff4;border-radius:50%;display:none;z-index:4;pointer-events:none}
+
+/* ===== lobby hub ===== */
+#menu.scr{display:none;background:linear-gradient(90deg,#000d 0,#0000 26%,#0000 72%,#000d 100%),linear-gradient(0deg,#000c 0,#0000 22%);align-items:stretch;justify-content:flex-start;font-size:clamp(11px,2.8vh,20px);text-transform:none}
+#menu.scr.on{display:block}
+#menu button,#sheet button{cursor:pointer}
+#htop{position:absolute;top:max(env(safe-area-inset-top),.5em);left:calc(env(safe-area-inset-left) + 1em);right:calc(env(safe-area-inset-right) + 1em);display:flex;justify-content:space-between;align-items:center}
+#htitle{font-size:1.7em;font-weight:700;letter-spacing:.06em;padding:.1em .9em .1em .6em;background:linear-gradient(90deg,#000b,#0000);display:flex;align-items:center;gap:.5em}
+#htitle i{width:.9em;height:.9em;background:linear-gradient(180deg,#ffe066,#c99700);clip-path:polygon(100% 0,100% 100%,0 50%)}
+#hicons{display:flex;gap:.5em}.ib{width:2.6em;height:2.6em;padding:0;display:flex;align-items:center;justify-content:center;background:#0009;border:1px solid #fff2;border-radius:2px;position:relative}
+.ib svg{width:1.4em;height:1.4em;fill:#fff}.ib:hover{border-color:#f5c518;box-shadow:0 0 .8em #f5c51855}
+#hl{position:absolute;left:calc(env(safe-area-inset-left) + 1em);top:4em;width:15.5em;display:flex;flex-direction:column;gap:.45em}
+.bt{display:flex;justify-content:space-between;align-items:center;padding:.55em .9em;font-size:1.15em;font-weight:700;letter-spacing:.06em;border-radius:2px;text-align:left;background:#000a;border:1px solid #fff3;color:#fff}
+.bt.y{background:linear-gradient(180deg,#ffe066,#f2b705 55%,#c99700);color:#111;border-color:#ffe066;box-shadow:0 0 1em #f2b70533}
+.bt.lk{opacity:.75}.bt small,.soonb{font-size:.6em;background:#f5c518;color:#111;padding:.15em .5em;border-radius:2px;letter-spacing:.08em}
+.bt.big{font-size:1.9em;justify-content:center;gap:.4em;padding:.35em}.bt:active,.evt:active,.slot:active{transform:scale(.97)}
+#party{display:flex;flex-direction:column;gap:.35em;background:#000a;padding:.4em;border:1px solid #fff2}
+.slot{display:flex;align-items:center;gap:.6em;padding:.4em .5em;background:#1119;border:1px solid #fff1;color:#fff;border-radius:2px;text-align:left;min-height:2.6em;font-size:1em}
+.slot .av{width:1.8em;height:1.8em;border-radius:50%;background:linear-gradient(180deg,#ffe066,#b88700);flex:none}.slot b{display:block;font-size:.95em}.slot small{color:#9a9a9a;font-size:.8em;display:block}
+.slot small.on{color:#3ddc6a}.slot small.on:before{content:'● '}.slot small.off{color:#ff6b6b}.slot.inv{opacity:.8}.slot .plus{width:1.8em;height:1.8em;border:1px dashed #fff6;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.1em;flex:none}
+#hc{position:absolute;left:50%;bottom:4.3em;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.4em}
+#pill{display:flex;align-items:center;gap:.5em;background:#000c;border:1px solid #fff3;padding:.25em .6em .25em .3em;border-radius:2px}
+#pill .bd{width:1.8em;height:1.8em;background:linear-gradient(180deg,#ffe066,#c99700);color:#111;font-weight:700;display:flex;align-items:center;justify-content:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+#pill input{background:transparent;border:0;color:#fff;font-size:1.1em;font-weight:700;width:9em;padding:.2em;text-align:center;text-transform:none}#pill input:focus{outline:1px solid #f5c518}
+#addf{font-size:.9em;background:#000a;border:1px solid #fff2;color:#ddd;padding:.3em .9em}
+#hr{position:absolute;right:calc(env(safe-area-inset-right) + 1em);top:4em;bottom:4.2em;width:18.5em;display:flex;flex-direction:column;gap:.45em;justify-content:flex-end}
+#miss{background:#000b;border:1px solid #fff2;padding:.4em .6em}.mh{display:flex;justify-content:space-between;font-size:1.05em;margin-bottom:.2em}.mh span{color:#f5c518;font-weight:700}
+.ms{margin:.25em 0}.ms>div{display:flex;justify-content:space-between;font-size:.95em}.ms b{color:#f5c518}.ms i{display:block;height:.3em;background:#333;margin-top:.15em}.ms u{display:block;height:100%;background:linear-gradient(90deg,#ffe066,#c99700);transition:width .5s}
+#miss>small{display:block;color:#888;font-size:.7em;margin-top:.2em}
+.evt{display:flex;justify-content:space-between;align-items:center;background:#e9e9e9e6;color:#111;font-weight:700;font-size:1.1em;padding:.5em .8em;border:0;border-radius:2px;letter-spacing:.06em}
+#mapcard{display:flex;gap:.6em;background:#000b;border:1px solid #fff3;padding:.35em;text-align:left;color:#fff;align-items:center}
+#mapcard img{width:7.5em;height:4.2em;object-fit:cover;border:1px solid #fff3;background:#111;flex:none}#mapcard b{display:block;font-size:1.2em;color:#f5c518}#mapcard small,.slot small{color:#ccc;font-size:.85em;display:block;text-transform:none;letter-spacing:0}
+#hb2{position:absolute;left:calc(env(safe-area-inset-left) + 1em);bottom:.7em;display:flex;background:#000c;border:1px solid #fff2;border-bottom:2px solid #f5c518;max-width:calc(100vw - 25em - env(safe-area-inset-left) - env(safe-area-inset-right))}
+#hb2 button{background:transparent;border:0;border-right:1px solid #fff1;color:#fff;padding:.7em 1.1em;font-size:1em;font-weight:700;letter-spacing:.06em;display:flex;align-items:center;gap:.5em;white-space:nowrap}#hb2 button:hover{color:#f5c518}#hb2 svg{width:1.3em;height:1.3em;fill:currentColor}
+#cred{position:absolute;left:50%;bottom:.15em;transform:translateX(-50%);font-size:.6em;color:#aaa;white-space:nowrap}#cred a{color:#ccc}
+#sheet{position:fixed;inset:0;z-index:8;background:#000a;display:none;align-items:center;justify-content:center;font-size:clamp(11px,2.8vh,19px)}#sheet.on{display:flex}
+#sbox{background:#0d0d0d;border:1px solid #f5c51888;border-top:3px solid #f5c518;min-width:min(86vw,26em);max-width:min(92vw,34em);max-height:88vh;overflow:auto;padding:.9em 1.1em;animation:pop .2s}
+@keyframes pop{from{opacity:0;transform:translateY(.6em) scale(.97)}}
+#sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:.6em;font-size:1.3em;letter-spacing:.06em}#sh button{padding:.1em .6em}
+#sbody p{margin:.4em 0;color:#ddd}#sbody .soon{color:#f5c518;font-weight:700;letter-spacing:.12em}#sbody label{display:block;margin:.7em 0}#sbody input[type=range]{width:100%;padding:0}
+#sbody .opt{display:flex;justify-content:space-between;width:100%;margin:.3em 0;padding:.7em .9em;text-align:left;text-transform:none}#sbody .opt.sel{border-color:#f5c518;background:#2a2200}#sbody .opt small{display:block;color:#aaa}
+#sbody table{width:100%}#sbody td{padding:.3em .2em;border-bottom:1px solid #fff1}
+#rot{position:fixed;inset:0;z-index:30;background:#000;display:none;align-items:center;justify-content:center;flex-direction:column;gap:.5em;font-size:20px;text-align:center}
+@media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div id=toast></div><div id=joy></div>
 
-<div id=menu class="scr on"><h1><b>PROJECT</b> <i>STRIKE</i></h1><div class=sub>5v5 Team Deathmatch · first to 30</div>
- <div class=card><input id=nm maxlength=14 placeholder="Your callsign" autocomplete=off>
- <button class=pri onclick="go('pub')">Quick play (online)</button>
- <button onclick="go('solo')">Single player (vs bots)</button>
- <div class=row><button onclick="go('create')">Create room</button><button onclick="show('join')">Join room</button></div>
- <button onclick="showProf()">Profile</button></div>
- <div class=sub style="font-size:11px;max-width:92vw;text-align:center;letter-spacing:.04em">Map: “LOWPOLY | FPS | TDM | GAME | MAP” by ResoForge / Space_One · <a style="color:#8b93a7" href="https://sketchfab.com/3d-models/lowpoly-fps-tdm-game-map-by-resoforge-d41a19f699ea421a9aa32b407cb7537b" target=_blank rel=noopener>Sketchfab</a> · CC BY 4.0</div></div>
-
+<div id=menu class="scr on">
+ <div id=htop><div id=htitle><i></i>MULTIPLAYER</div>
+  <div id=hicons><button class=ib data-s=notif aria-label=Notifications onclick="openNotif()"><svg viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5-6.7V3a2 2 0 0 0-4 0v1.3A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg></button><button class=ib aria-label=Friends onclick="openFriends()"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"/></svg></button><button class=ib aria-label=Settings onclick="openSettings()"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.9 7.9 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.9 7.9 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 16.5 12 3.5 3.5 0 0 1 13 15.5z"/></svg></button><button class=ib aria-label=Menu onclick="openMenu()"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button></div></div>
+ <div id=hl><button class="bt y" onclick="openModes()">MATCH <span>»</span></button>
+  <button class="bt lk" onclick="soon('Ranked Match','Ranked play needs player accounts and a rating system, which this game does not have yet.')">RANKED MATCH <small>SOON</small></button>
+  <button class="bt" style="background:#eee;color:#111" onclick="invite()">INVITE <span>»</span></button><div id=party></div></div>
+ <div id=hc><div id=pill><span class=bd>S</span><input id=nm maxlength=14 placeholder="Your callsign" autocomplete=off aria-label="Player name"></div>
+  <button id=addf class=bt onclick="openFriends()" style="justify-content:center">+ Add Friend <small style="margin-left:.5em">SOON</small></button></div>
+ <div id=hr><div id=miss></div>
+  <button class=evt onclick="soon('Events','Limited-time events are not available yet.')">EVENT <span class=soonb>SOON</span></button>
+  <button id=mapcard onclick="openModes()"><img id=mthumb alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><div><b id=mmode>TDM</b><small id=mname>Loading map…</small><small id=msub></small></div></button>
+  <button class="bt y big" onclick="startGame()">START <span>»</span></button></div>
+ <div id=hb2><button onclick="soon('Chat','Text chat is not available yet.')"><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg></button><button onclick="soon('World','The world feed is not available yet.')"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm6.9 6h-3a15 15 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4c.8 1.1 1.5 2.4 1.9 4h-3.8c.4-1.6 1.1-2.9 1.9-4zM4.3 14a8 8 0 0 1 0-4h3.4a16 16 0 0 0 0 4zm.8 2h3a15 15 0 0 0 1.4 3.6A8 8 0 0 1 5.1 16zm3-8h-3a8 8 0 0 1 4.4-3.6A15 15 0 0 0 8.1 8zM12 20c-.8-1.1-1.5-2.4-1.9-4h3.8c-.4 1.6-1.1 2.9-1.9 4zm2.3-6H9.7a14 14 0 0 1 0-4h4.6a14 14 0 0 1 0 4zm.2 5.6A15 15 0 0 0 15.9 16h3a8 8 0 0 1-4.4 3.6zm1.8-5.6a16 16 0 0 0 0-4h3.4a8 8 0 0 1 0 4z"/></svg> WORLD</button>
+  <button onclick="openBoard()"><svg viewBox="0 0 24 24"><path d="M7 3h10v2h3v3a4 4 0 0 1-4 4 5 5 0 0 1-3 2.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8 12a4 4 0 0 1-4-4V5h3zM6 7v1a2 2 0 0 0 1 1.7V7zm12 0h-1v2.7A2 2 0 0 0 18 8z"/></svg> LEADERBOARD</button><button onclick="openInventory()"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM12 5.2L17.7 8 12 10.8 6.3 8zM5 9.6l6 3.3v6.5l-6-3.3zm14 6.5l-6 3.3v-6.5l6-3.3z"/></svg> INVENTORY</button><button onclick="showProf()"><svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg> PROFILE</button></div>
+ <div id=cred>Map “LOWPOLY | FPS | TDM | GAME | MAP” by ResoForge / Space_One · <a href="https://sketchfab.com/3d-models/lowpoly-fps-tdm-game-map-by-resoforge-d41a19f699ea421a9aa32b407cb7537b" target=_blank rel=noopener>Sketchfab</a> · CC BY 4.0</div>
+</div>
+<div id=sheet onclick="if(event.target==this)closeSheet()"><div id=sbox><div id=sh><b id=stitle></b><button onclick="closeSheet()">✕</button></div><div id=sbody></div></div></div>
+<div id=rot><b>ROTATE YOUR PHONE</b><span>PROJECT STRIKE is played in landscape</span></div>
 <div id=join class=scr><div class=card><h2>Join a room</h2><input id=cd maxlength=5 placeholder="5-letter room code" style="text-transform:uppercase;text-align:center" autocomplete=off>
  <button class=pri onclick="go('join')">Join room</button><button onclick="show('menu')">Back</button></div></div>
 
@@ -63,6 +118,7 @@ body.touch .tb{display:flex}
 <div id=lobby class=scr><div class=card style="width:min(94vw,640px)"><div>Room code <span id=lc class=big></span></div>
  <div class=row><div class="col red" id=lr></div><div class="col blue" id=lb></div></div>
  <div class=sub>Starting weapon</div><div id=wsel class=row style="flex-wrap:wrap"></div>
+ <button onclick="shareRoom(lob.code)">Share invite link</button>
  <button id=bt onclick="send({t:'bots',on:!lob.bots})"></button>
  <div class=row><button id=sb class=pri onclick="send({t:'start'})">Start match</button><button onclick="leave()">Leave</button></div><div id=lh class=sub></div></div></div>
 
@@ -109,11 +165,11 @@ function pickW(i){startW=cur=i;document.querySelectorAll('#wsel button').forEach
 
 // ---------- audio ----------
 let AC;const au=()=>AC||(AC=new(window.AudioContext||window.webkitAudioContext)());
-function gun(f,nz,vol=.3){try{const a=au(),t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type='sawtooth';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(30,t+.15);
+function gun(f,nz,vol=.3){vol*=cfg.vol;try{const a=au(),t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type='sawtooth';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(30,t+.15);
  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.15+nz);o.connect(g).connect(a.destination);o.start();o.stop(t+.3+nz);
  const n=a.sampleRate*(.1+nz)|0,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
  const s=a.createBufferSource(),g2=a.createGain();g2.gain.value=vol;s.buffer=b;s.connect(g2).connect(a.destination);s.start()}catch(e){}}
-function beep(f,d,v=.15,ty='square'){try{const a=au(),t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(a.destination);o.start();o.stop(t+d)}catch(e){}}
+function beep(f,d,v=.15,ty='square'){v*=cfg.vol;try{const a=au(),t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(a.destination);o.start();o.stop(t+d)}catch(e){}}
 
 // ---------- three.js scene ----------
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xa9c8e6);scene.fog=new THREE.Fog(0xddcfae,35,125);
@@ -136,13 +192,13 @@ function buildMap(map){
 function groundPlane(c,y){const g=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshLambertMaterial({color:c}));g.rotation.x=-Math.PI/2;g.position.y=y;mapG.add(g)}
 function blocksVisual(){groundPlane(0x6f6a5e,-.3);const n=boxes.length,im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xb7a98a}),n),d=new THREE.Object3D();
  boxes.forEach((b,i)=>{d.position.set((b.x0+b.x1)/2,(b.y0+b.h)/2,(b.z0+b.z1)/2);d.scale.set(b.x1-b.x0,b.h-b.y0,b.z1-b.z0);d.updateMatrix();im.setMatrixAt(i,d.matrix)});mapG.add(im);mapReady=true}
-function loadGLB(map,gen){mapReady=false;
+function loadGLB(map,gen,quiet){mapReady=false;
  if(!THREE.GLTFLoader){toast('Map loader unavailable - using simple blocks');return blocksVisual()}
- toast('Loading map…');
+ if(!quiet)toast('Loading map…');
  new THREE.GLTFLoader().load(map.glb,g=>{if(gen!==mapGen)return;
   g.scene.traverse(o=>{if(o.isMesh){const m=o.material; // keep the model's colours, but use cheap Lambert shading for phones
    o.material=new THREE.MeshLambertMaterial({color:m.color,side:m.side});m.dispose();o.matrixAutoUpdate=false;o.updateMatrix()}});
-  groundPlane(0x6f6a5e,-.3);mapG.add(g.scene);mapReady=true;toast('Map ready')},null,()=>{if(gen!==mapGen)return;toast('Could not load the map model - using simple blocks');blocksVisual()})}
+  groundPlane(0x6f6a5e,-.3);mapG.add(g.scene);mapReady=true;if(!quiet)toast('Map ready')},null,()=>{if(gen!==mapGen)return;toast('Could not load the map model - using simple blocks');blocksVisual()})}
 function desertVisual(map){
  const L=(c,w,d,h,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);mapG.add(m)};
  L(0xd2b27a,100,100,.02,0,0,0);L(0x6a1a22,40,10,.04,0,.02,-44);L(0x13386a,40,10,.04,0,.02,44); // sand + team spawn pads
@@ -150,9 +206,9 @@ function desertVisual(map){
  map.boxes.forEach(([x,z,w,d,h,t],i)=>{L(t==0?0xcdb98f:t==1?pal[i%4]:0x8d8f94,w,d,h,x,h/2,z);
   if(t==0)L(0x8f7c58,w+.4,d+.4,.4,x,h+.2,z); if(t==1)L(0x222222,w,d,.1,x,h+.05,z)});
 }
-function mkPlayer(team){const g=new THREE.Group(),c=team=='red'?0xff2d3d:0x1e90ff;
+function mkPlayer(team){const g=new THREE.Group(),c=team=='red'?0xff2d3d:team=='blue'?0x1e90ff:0xf5c518;
  const add=(geo,col,x,y,z)=>{const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:col}));m.position.set(x,y,z);g.add(m)};
- add(new THREE.BoxGeometry(.5,.8,.3),0x2b2b2b,0,.4,0);add(new THREE.BoxGeometry(.62,.65,.36),c,0,1.12,0);add(new THREE.SphereGeometry(.2,8,6),0xd9a77a,0,1.6,0);add(new THREE.BoxGeometry(.1,.12,.6),0x111111,.3,1.15,-.35);
+ add(new THREE.BoxGeometry(.5,.8,.3),0x2b2b2b,0,.4,0);add(new THREE.BoxGeometry(.62,.65,.36),c,0,1.12,0);add(new THREE.SphereGeometry(.2,8,6),0xd9a77a,0,1.6,0);add(new THREE.BoxGeometry(.1,.12,.6),0x111111,.3,1.15,-.35);add(new THREE.SphereGeometry(.235,10,6,0,6.283,0,1.7),0x2a2c30,0,1.62,0);add(new THREE.BoxGeometry(.3,.07,.06),0xf5c518,0,1.6,-.2);add(new THREE.BoxGeometry(.5,.45,.12),0x23262b,0,1.15,-.2);add(new THREE.BoxGeometry(.4,.5,.2),0x2d3036,0,1.15,.24);
  scene.add(g);return g}
 // ---------- death crates (visual only; the server decides when/where, the client expires them locally) ----------
 const CRATE_CAP=16,CRATE_SCALE=1.2,CRATE_NEAR=22,crates=new Map(),cM=new THREE.Matrix4(),cQ=new THREE.Quaternion(),cP=new THREE.Vector3(),cS=new THREE.Vector3(),UPV=new THREE.Vector3(0,1,0);
@@ -205,7 +261,7 @@ function reconnect(){if(retry>=6){toast('Connection lost. Could not reconnect.')
  setTimeout(()=>{if(st!='menu'&&!intent&&(!ws||ws.readyState!==1))connect(()=>send({t:'resume',token:tok}))},Math.min(5000,1000*retry))}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&st!='menu'&&!intent&&(!ws||ws.readyState!==1)){retry=0;connect(()=>send({t:'resume',token:tok}))}});
 const send=o=>ws&&ws.readyState==1&&ws.send(JSON.stringify(o));
-function go(mode){const name=$('#nm').value.trim()||'Player'+(Math.random()*900+100|0),code=$('#cd').value.trim().toUpperCase();
+function go(mode){closeSheet();const name=$('#nm').value.trim()||'Player'+(Math.random()*900+100|0),code=$('#cd').value.trim().toUpperCase();
  if(mode=='join'&&code.length!=5)return toast('Enter the 5-letter room code');
  prof.name=name;saveProf();au();tok=tok||(window.crypto&&crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));connect(()=>send({t:'join',name,mode,code,token:tok}))}
 function leave(quiet){intent=true;clearTimeout(connTimer);try{send({t:'leave'});ws&&(ws.onclose=null,ws.close())}catch(e){};tok='';st='menu';P.alive=false;$('#hud').style.display='none';document.exitPointerLock&&document.exitPointerLock();
@@ -217,7 +273,7 @@ function renderLobby(){if(!lob)return;const t=x=>lob.players.filter(p=>p.team==x
  $('#mmc').textContent=lob.players.length+' / 10 players found'}
 
 function on(m){switch(m.t){
- case 'joined':me=m.id;tok=m.token||tok;buildMap(m.map);break;
+ case 'joined':me=m.id;tok=m.token||tok;if(pendingInvite){pendingInvite=false;setTimeout(()=>shareRoom(m.code),300)}buildMap(m.map);break;
  case 'err':toast(m.m);leave();break;
  case 'lobby':roster={};m.players.forEach(p=>roster[p.id]=p);lob=m;lobAt=Date.now();curTeam=(roster[me]||{}).team||'red';
   if(st=='play'||st=='end')break;st=m.pub?'mm':'lobby';renderLobby();show(st);break;
@@ -243,7 +299,7 @@ function on(m){switch(m.t){
  case 'cdel':crates.delete(m.i);break;
  case 'end':clearCrates();st='end';P.alive=false;document.exitPointerLock&&document.exitPointerLock();$('#hud').style.display='none';
   const mine=m.board.find(b=>b.id==me),won=m.win==curTeam;
-  prof.m++;if(won)prof.w++;if(mine){prof.k+=mine.k;prof.d+=mine.d}saveProf();
+  prof.m++;if(won)prof.w++;if(mine){prof.k+=mine.k;prof.d+=mine.d}saveProf();bumpMissions(mine?mine.k:0,won);
   $('#et').innerHTML=m.win=='draw'?'DRAW':won?'<b>VICTORY</b>':'<i>DEFEAT</i>';
   $('#em').textContent=`Red ${m.sc.red} – ${m.sc.blue} Blue · MVP: ${m.mvp}`;
   $('#eb').innerHTML='<table><tr><th>Player</th><th>K</th><th>D</th></tr>'+m.board.map(b=>`<tr class=${b.team}><td>${esc(b.name)}${b.id==me?' (you)':''}</td><td>${b.k}</td><td>${b.d}</td></tr>`).join('')+'</table>';show('end');break}}
@@ -268,7 +324,7 @@ function resume(){if(!mapReady){toast('Map is still loading - wait a moment');re
 document.addEventListener('pointerlockchange',()=>{if(!locked()&&st=='play'&&!touch){$('#pt').textContent='Paused';show('pause')}});
 addEventListener('keydown',e=>{keys[e.code]=true;if(st!='play')return;if(e.code=='KeyR')reload();if(e.code>='Digit1'&&e.code<='Digit5')switchTo(+e.code[5]-1);if(e.code=='Space')e.preventDefault()});
 addEventListener('keyup',e=>keys[e.code]=false);
-addEventListener('mousemove',e=>{if(locked()&&P.alive){P.yaw-=e.movementX*.0022*(aim?.5:1);P.pitch=Math.max(-1.45,Math.min(1.45,P.pitch-e.movementY*.0022*(aim?.5:1)))}});
+addEventListener('mousemove',e=>{if(locked()&&P.alive){P.yaw-=e.movementX*.0022*cfg.sens*(aim?.5:1);P.pitch=Math.max(-1.45,Math.min(1.45,P.pitch-e.movementY*.0022*cfg.sens*(aim?.5:1)))}});
 addEventListener('mousedown',e=>{if(!locked())return;if(e.button==0){firing=true;tryShoot()}if(e.button==2)aim=true});
 addEventListener('mouseup',e=>{if(e.button==0)firing=false;if(e.button==2)aim=false});
 addEventListener('contextmenu',e=>e.preventDefault());
@@ -282,7 +338,7 @@ addEventListener('touchstart',e=>{if(st!='play'||$('#pause').classList.contains(
  if(t.clientX<innerWidth/2&&tj.id==null){tj.id=t.identifier;tj.ox=t.clientX;tj.oy=t.clientY;const j=$('#joy');j.style.display='block';j.style.left=t.clientX-45+'px';j.style.top=t.clientY-45+'px'}
  else if(t.clientX>=innerWidth/2&&tlk.id==null){tlk.id=t.identifier;tlk.x=t.clientX;tlk.y=t.clientY}}},{passive:false});
 addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){if(t.identifier==tj.id){joy.x=Math.max(-1,Math.min(1,(t.clientX-tj.ox)/45));joy.y=Math.max(-1,Math.min(1,(t.clientY-tj.oy)/45))}
- else if(t.identifier==tlk.id&&P.alive){P.yaw-=(t.clientX-tlk.x)*.006;P.pitch=Math.max(-1.45,Math.min(1.45,P.pitch-(t.clientY-tlk.y)*.006));tlk.x=t.clientX;tlk.y=t.clientY}}},{passive:false});
+ else if(t.identifier==tlk.id&&P.alive){P.yaw-=(t.clientX-tlk.x)*.006*cfg.sens;P.pitch=Math.max(-1.45,Math.min(1.45,P.pitch-(t.clientY-tlk.y)*.006*cfg.sens));tlk.x=t.clientX;tlk.y=t.clientY}}},{passive:false});
 addEventListener('touchend',e=>{for(const t of e.changedTouches){if(t.identifier==tj.id){tj.id=null;joy.x=joy.y=0;$('#joy').style.display='none'}if(t.identifier==tlk.id)tlk.id=null}});
 $('#pause').addEventListener('touchend',()=>{});
 
@@ -301,14 +357,65 @@ function step(dt){let kx=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x,kz=(keys.KeyS?1:0
 
 // ---------- main loop ----------
 let last=performance.now();
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
+function loop(now){requestAnimationFrame(loop);if(st!='play'&&now-(loop.r||0)<32)return;loop.r=now; // menus draw at ~30fps to save battery
+const dt=Math.min(.05,(now-last)/1000);last=now;
  if(st=='mm'&&lob){const left=lob.auto-(Date.now()-lobAt);$('#mmt').textContent=lob.auto?Math.max(0,Math.ceil(left/1000))+'s':'Waiting for players…'}
  if(st=='play'){if(P.alive){step(dt);if(firing&&WP[cur].auto)tryShoot();if(now-lastM>33){lastM=now;send({t:'m',x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch})}}
   cam.position.set(P.x,P.y+1.6,P.z);cam.rotation.set(P.pitch,P.yaw,0);cam.fov=fov;cam.updateProjectionMatrix();
   kick=Math.max(0,kick-dt*8);const rl=rlW==cur&&now<rlUntil;vm.position.z=-.35+kick*.08;vm.rotation.x=rl?-.7:kick*.05;vm.visible=P.alive&&!(aim&&cur==2);
-  for(const id in rem){const r=rem[id];r.g.position.x+=(r.tx-r.g.position.x)*.35;r.g.position.y+=(r.ty-r.g.position.y)*.35;r.g.position.z+=(r.tz-r.g.position.z)*.35;r.g.rotation.y=r.yaw}}
+  for(const id in rem){const r=rem[id];r.g.position.x+=(r.tx-r.g.position.x)*.35;r.g.position.y+=(r.ty-r.g.position.y)*.35;r.g.position.z+=(r.tz-r.g.position.z)*.35;r.g.rotation.y=r.yaw}}else lobbyCam(now);
  for(let i=fx.length-1;i>=0;i--)if(now>fx[i].t){scene.remove(fx[i].o);fx.splice(i,1)}
- updateCrates(now);
+ updateCrates(now);if(lobbyAv)lobbyAv.visible=st!='play';
  ren.render(scene,cam)}
 buildMap({boxes:[],bounds:mapB,glb:null,name:''});loadCrateModel();pickW(0);requestAnimationFrame(loop);
+
+// ===================== LOBBY HUB =====================
+let cfg={sens:1,vol:1};try{Object.assign(cfg,JSON.parse(localStorage.cfg))}catch(e){}
+const saveCfg=()=>{try{localStorage.cfg=JSON.stringify(cfg)}catch(e){}};
+const MODES={pub:['Quick Play','Online · first to 30'],solo:['Single Player','Vs bots (labelled [BOT])'],create:['Private Room','Invite your friends'],join:['Join Room','Enter a room code']};
+let mode='pub';try{if(MODES[localStorage.mode])mode=localStorage.mode}catch(e){}
+let mapInfo=null,online=null,pendingInvite=false,lobbyAv=null;const AV=[-10,-11],CD=[0,1]; // soldier position and camera view direction (chosen from the map's collision data: clear sightline, open arena behind)
+function openSheet(t,h){$('#stitle').textContent=t;$('#sbody').innerHTML=h;$('#sheet').classList.add('on')}
+function closeSheet(){$('#sheet').classList.remove('on')}
+function soon(t,d){openSheet(t,'<p class=soon>COMING SOON</p><p>'+esc(d||'')+'</p>')}
+function openModes(){openSheet('Select mode',Object.keys(MODES).map(k=>`<button class="opt${k==mode?' sel':''}" onclick="setMode('${k}')"><span>${MODES[k][0]}<small>${MODES[k][1]}</small></span>${k==mode?'✓':''}</button>`).join(''))}
+function setMode(k){mode=k;try{localStorage.mode=k}catch(e){}closeSheet();renderHub()}
+function startGame(){if(mode=='join'){closeSheet();return show('join')}go(mode)}
+const inviteLink=c=>location.origin+'/?room='+c;
+async function shareRoom(code){const url=inviteLink(code);
+ try{if(navigator.share){await navigator.share({title:'PROJECT STRIKE',text:'Join my room '+code,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(url);toast('Invite link copied · room '+code)}catch(e){toast('Room code: '+code)}}
+function invite(){if(lob&&lob.code&&ws&&ws.readyState===1)return shareRoom(lob.code);pendingInvite=true;go('create')}
+function renderParty(){const nm=($('#nm').value||prof.name||'You');
+ $('#party').innerHTML=`<div class="slot"><span class=av></span><div><b>${esc(nm)}</b><small class="${online?'on':online===false?'off':''}">${online===null?'Checking…':online?'Online':'Server offline'}</small></div></div>`+
+ [1,2,3].map(()=>'<button class="slot inv" onclick="invite()"><span class=plus>+</span><div><b>Invite</b><small>Share a room link</small></div></button>').join('')}
+const today=()=>new Date().toISOString().slice(0,10);let ms={day:today(),m:0,k:0,w:0};try{const o=JSON.parse(localStorage.pm);if(o&&o.day===today())ms=o}catch(e){}
+const MISSIONS=[['Play 3 matches','m',3],['Get 15 eliminations','k',15],['Win 1 match','w',1]];
+function bumpMissions(k,won){if(ms.day!==today())ms={day:today(),m:0,k:0,w:0};ms.m++;ms.k+=k;if(won)ms.w++;try{localStorage.pm=JSON.stringify(ms)}catch(e){}renderMissions()}
+function renderMissions(){if(ms.day!==today())ms={day:today(),m:0,k:0,w:0};const done=MISSIONS.filter(([,k,t])=>ms[k]>=t).length;
+ $('#miss').innerHTML=`<div class=mh><b>Daily Missions</b><span>${done}/3</span></div>`+MISSIONS.map(([n,k,t])=>{const v=Math.min(ms[k],t);return `<div class=ms><div><span>${n}</span><b>${v}/${t}</b></div><i><u style="width:${v/t*100}%"></u></i></div>`}).join('')+'<small>Counts your finished matches · saved on this device</small>'}
+function renderHub(){renderParty();renderMissions();$('#mmode').textContent=MODES[mode][0];$('#msub').textContent=MODES[mode][1];
+ if(mapInfo){$('#mname').textContent=mapInfo.map;if(mapInfo.thumb&&$('#mthumb').dataset.t!=mapInfo.thumb){$('#mthumb').dataset.t=mapInfo.thumb;$('#mthumb').src=mapInfo.thumb}}}
+$('#nm').addEventListener('input',renderParty);
+function openNotif(){openSheet('Notifications','<p>You\'re all caught up.</p><p class=soon>Notifications are coming soon.</p>')}
+function openFriends(){openSheet('Friends','<p><b>Party</b> — players in your room appear here.</p><p>Friends lists need player accounts, which this game does not have yet.</p><p class=soon>SAVED FRIENDS: COMING SOON</p><p>For now, use <b>INVITE</b> to send a room link to a friend.</p>')}
+function openSettings(){openSheet('Settings',`<label>Look sensitivity <b id=sv>${cfg.sens.toFixed(1)}×</b><input id=ss type=range min=.4 max=2.5 step=.1 value="${cfg.sens}"></label><label>Sound volume <b id=vv>${Math.round(cfg.vol*100)}%</b><input id=vs type=range min=0 max=1 step=.05 value="${cfg.vol}"></label>`);
+ $('#ss').oninput=e=>{cfg.sens=+e.target.value;$('#sv').textContent=cfg.sens.toFixed(1)+'×';saveCfg()};$('#vs').oninput=e=>{cfg.vol=+e.target.value;$('#vv').textContent=Math.round(cfg.vol*100)+'%';saveCfg()}}
+function openMenu(){openSheet('Menu','<button class=opt onclick="closeSheet();showProf()">Profile</button><button class=opt onclick="openSettings()">Settings</button><button class=opt onclick="openControls()">Controls</button><button class=opt onclick="openCredits()">Credits</button>')}
+function openControls(){openSheet('Controls','<p><b>Phone:</b> left thumb moves, right thumb looks. FIRE, JUMP, RELOAD, SWAP weapon, AIM, SPRINT buttons.</p><p><b>PC:</b> WASD move · Shift sprint · Space jump · mouse aim and fire · right-click aim · R reload · 1-5 or wheel switch weapon.</p>')}
+function openCredits(){openSheet('Credits','<p>Map: “LOWPOLY | FPS | TDM | GAME | MAP” by ResoForge — model by Space_One (Sketchfab), licensed CC BY 4.0. Scaled and converted for this game.</p><p>Treasure chest crate model: your upload, optimized for mobile.</p>')}
+function openBoard(){const k=prof.k,d=prof.d;openSheet('Leaderboard','<p class=soon>GLOBAL LEADERBOARD: COMING SOON</p><p>It needs a server database. Your personal records on this device:</p><table><tr><td>Matches</td><td>'+prof.m+'</td></tr><tr><td>Wins</td><td>'+prof.w+'</td></tr><tr><td>Eliminations</td><td>'+k+'</td></tr><tr><td>K/D</td><td>'+(k/Math.max(1,d)).toFixed(2)+'</td></tr></table>')}
+function openInventory(){openSheet('Inventory · starting weapon',WP.map((w,i)=>`<button class="opt${i==startW?' sel':''}" onclick="pickW(${i});openInventory()"><span>${w.n}<small>${w.m} rounds · ${w.auto?'Automatic':'Semi-auto'} · reload ${(w.rl/1000).toFixed(1)}s</small></span>${i==startW?'✓':''}</button>`).join(''))}
+// 3D arena behind the menu + idle soldier (stand-in character, same model used in matches)
+function startLobby3D(info){if(!info.glb||curGlb)return;if(mapG)scene.remove(mapG);mapG=new THREE.Group();scene.add(mapG);curGlb=info.glb;setEnv(true);loadGLB({glb:info.glb},++mapGen,true);
+ lobbyAv=mkPlayer('gold');lobbyAv.position.set(AV[0],0,AV[1]);lobbyAv.scale.setScalar(1.12)}
+function lobbyCam(now){const t=now/1000;vm.visible=false;
+ if(lobbyAv){lobbyAv.rotation.y=Math.atan2(CD[0],CD[1])+.25*Math.sin(t*.5);lobbyAv.scale.y=1.12*(1+.012*Math.sin(t*1.8));lobbyAv.children[2].position.y=1.6+.01*Math.sin(t*1.8)}
+ if(cam.fov!==36){cam.fov=36;cam.updateProjectionMatrix()}
+ const sw=.9*Math.sin(t*.22);cam.position.set(AV[0]-CD[0]*5.8-CD[1]*sw,1.35+.06*Math.sin(t*.4),AV[1]-CD[1]*5.8+CD[0]*sw);cam.lookAt(AV[0],.95,AV[1])}
+fetch('/info').then(r=>r.json()).then(i=>{mapInfo=i;renderHub();startLobby3D(i)}).catch(()=>{});
+fetch('/health').then(r=>{online=r.ok;renderParty()}).catch(()=>{online=false;renderParty()});
+renderHub();
+{const rp=(new URLSearchParams(location.search).get('room')||'').toUpperCase();if(/^[A-Z]{5}$/.test(rp)){$('#cd').value=rp;history.replaceState(null,'',location.pathname);
+ openSheet('Join room '+rp,'<p>You were invited to room <b>'+rp+'</b>. Enter your callsign on the main screen if you like, then join.</p><button class="opt" style="justify-content:center;background:#f5c518;color:#111" onclick="go(\'join\')">JOIN ROOM</button>')}}
 </script></body></html>

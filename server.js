@@ -7,6 +7,8 @@ app.get('/health', (q, r) => r.json({ status: 'ok', rooms: rooms.size, uptime: M
 // map model files (flat layout: map-<name>.glb). Only safe names are served.
 app.get(/^\/map-([\w-]+)\.glb$/, (q, r) => r.sendFile(path.join(__dirname, 'map-' + q.params[0] + '.glb'), { maxAge: '7d' }, e => e && !r.headersSent && r.sendStatus(404)));
 app.get('/crate.glb', (q, r) => r.sendFile(path.join(__dirname, 'crate.glb'), { maxAge: '7d' }, e => e && !r.headersSent && r.sendStatus(404)));
+app.get(/^\/map-([\w-]+)\.jpg$/, (q, r) => r.sendFile(path.join(__dirname, 'map-' + q.params[0] + '.jpg'), { maxAge: '7d' }, e => e && !r.headersSent && r.sendStatus(404)));
+app.get('/info', (q, r) => r.json({ map: MAP.name, glb: MAP.glb, thumb: MAP.glb ? MAP.glb.replace('.glb', '.jpg') : null, credit: MAP.credit, bounds: MAP.bounds })); // lobby preview data
 app.get(['/', '/index.html'], (q, r) => r.sendFile(path.join(__dirname, 'index.html')));
 const srv = http.createServer(app);
 const wss = new WebSocketServer({ server: srv, maxPayload: 2048 }); // same port/domain as the website
