@@ -206,10 +206,31 @@ function desertVisual(map){
  map.boxes.forEach(([x,z,w,d,h,t],i)=>{L(t==0?0xcdb98f:t==1?pal[i%4]:0x8d8f94,w,d,h,x,h/2,z);
   if(t==0)L(0x8f7c58,w+.4,d+.4,.4,x,h+.2,z); if(t==1)L(0x222222,w,d,.1,x,h+.05,z)});
 }
-function mkPlayer(team){const g=new THREE.Group(),c=team=='red'?0xff2d3d:team=='blue'?0x1e90ff:0xf5c518;
+function blocky(g,team){const c=team=='red'?0xff2d3d:team=='blue'?0x1e90ff:0xf5c518;
  const add=(geo,col,x,y,z)=>{const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:col}));m.position.set(x,y,z);g.add(m)};
  add(new THREE.BoxGeometry(.5,.8,.3),0x2b2b2b,0,.4,0);add(new THREE.BoxGeometry(.62,.65,.36),c,0,1.12,0);add(new THREE.SphereGeometry(.2,8,6),0xd9a77a,0,1.6,0);add(new THREE.BoxGeometry(.1,.12,.6),0x111111,.3,1.15,-.35);add(new THREE.SphereGeometry(.235,10,6,0,6.283,0,1.7),0x2a2c30,0,1.62,0);add(new THREE.BoxGeometry(.3,.07,.06),0xf5c518,0,1.6,-.2);add(new THREE.BoxGeometry(.5,.45,.12),0x23262b,0,1.15,-.2);add(new THREE.BoxGeometry(.4,.5,.2),0x2d3036,0,1.15,.24);
- scene.add(g);return g}
+ }
+// ---------- soldier characters: supplied model, decimated and given a hip/knee rig. Blocky stand-in until it has loaded. ----------
+const SOLDIER={},pendingChars=[],soldierMats={},TINT={red:0xffb0a8,blue:0xa8caff,gold:0xffffff};
+const SBONES={hipL:[-.22,.84,-.03],kneeL:[0,-.34,-.02],hipR:[.19,.84,-.03],kneeR:[0,-.34,-.02]};
+const markGeo=new THREE.ConeGeometry(.13,.26,4).rotateX(Math.PI),markMats={red:new THREE.MeshBasicMaterial({color:0xff2d3d}),blue:new THREE.MeshBasicMaterial({color:0x1e90ff})};
+function loadSoldiers(){if(!THREE.GLTFLoader)return;const L=new THREE.GLTFLoader(); // hd = lobby (28k tris), lo = matches (5.8k tris)
+ [['hd','/soldier-hd.glb'],['lo','/soldier.glb']].forEach(([k,u])=>L.load(u,g=>{let m=null;g.scene.traverse(o=>{if(o.isMesh&&!m)m=o});if(!m||!m.material.map)return;
+  const t=m.material.map;t.encoding=THREE.LinearEncoding;t.anisotropy=1;SOLDIER[k]={geom:m.geometry,map:t};upgradeChars()},null,()=>{}))}
+function soldierMat(kind,team){const k=kind+team;return soldierMats[k]||(soldierMats[k]=new THREE.MeshLambertMaterial({map:SOLDIER[kind].map,color:TINT[team]||0xffffff,emissive:0x14140f,skinning:true}))}
+function buildSoldier(kind,team){const S=SOLDIER[kind];if(!S)return null;const mesh=new THREE.SkinnedMesh(S.geom,soldierMat(kind,team));mesh.frustumCulled=false;
+ const mk=(p,par)=>{const b=new THREE.Bone();b.position.set(p[0],p[1],p[2]);if(par)par.add(b);return b};
+ const root=new THREE.Bone(),hipL=mk(SBONES.hipL,root),kneeL=mk(SBONES.kneeL,hipL),hipR=mk(SBONES.hipR,root),kneeR=mk(SBONES.kneeR,hipR);
+ mesh.add(root);mesh.updateMatrixWorld(true);mesh.bind(new THREE.Skeleton([root,hipL,kneeL,hipR,kneeR]));mesh.userData.rig={root,hipL,kneeL,hipR,kneeR};return mesh}
+function fitChar(g){const u=g.userData,m=buildSoldier(u.kind,u.team);while(g.children.length)g.remove(g.children[0]);u.mark=null;
+ if(m){g.add(m);u.rig=m.userData.rig;if(markMats[u.team]){const k=new THREE.Mesh(markGeo,markMats[u.team]);k.position.y=2.15;g.add(k);u.mark=k}}
+ else{u.rig=null;blocky(g,u.team);if(!pendingChars.includes(g))pendingChars.push(g)}}
+function upgradeChars(){for(const g of pendingChars.splice(0)){if(SOLDIER[g.userData.kind])fitChar(g);else pendingChars.push(g)}}
+function mkPlayer(team,kind){const g=new THREE.Group();g.userData={team,kind:kind||'lo',ph:Math.random()*6.28,spd:0,rig:null,mark:null};fitChar(g);scene.add(g);return g}
+function animChar(g,dt,t,spd){const u=g.userData,r=u.rig;if(!r)return; // legs swing with real movement speed; idle = slow breathing / weight shift
+ u.spd+=(spd-u.spd)*Math.min(1,dt*8);const s=Math.min(1,u.spd/5);u.ph+=dt*(2.2+u.spd*1.25);const a=.75*s,c=Math.sin(u.ph),idle=.03*Math.sin(t*.9)*(1-s);
+ r.hipL.rotation.x=c*a+idle;r.hipR.rotation.x=-c*a-idle;r.kneeL.rotation.x=-Math.max(0,Math.cos(u.ph))*a*1.3;r.kneeR.rotation.x=-Math.max(0,-Math.cos(u.ph))*a*1.3;
+ r.root.position.y=Math.abs(c)*.05*s;r.root.rotation.x=-.08*s;r.root.scale.y=1+.006*Math.sin(t*1.8)*(1-s);if(u.mark)u.mark.rotation.y=t*2}
 // ---------- death crates (visual only; the server decides when/where, the client expires them locally) ----------
 const CRATE_CAP=16,CRATE_SCALE=1.2,CRATE_NEAR=22,crates=new Map(),cM=new THREE.Matrix4(),cQ=new THREE.Quaternion(),cP=new THREE.Vector3(),cS=new THREE.Vector3(),UPV=new THREE.Vector3(0,1,0);
 const crateBox=()=>new THREE.BoxGeometry(1.03,.49,.83).translate(0,.245,0);
@@ -363,11 +384,11 @@ const dt=Math.min(.05,(now-last)/1000);last=now;
  if(st=='play'){if(P.alive){step(dt);if(firing&&WP[cur].auto)tryShoot();if(now-lastM>33){lastM=now;send({t:'m',x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch})}}
   cam.position.set(P.x,P.y+1.6,P.z);cam.rotation.set(P.pitch,P.yaw,0);cam.fov=fov;cam.updateProjectionMatrix();
   kick=Math.max(0,kick-dt*8);const rl=rlW==cur&&now<rlUntil;vm.position.z=-.35+kick*.08;vm.rotation.x=rl?-.7:kick*.05;vm.visible=P.alive&&!(aim&&cur==2);
-  for(const id in rem){const r=rem[id];r.g.position.x+=(r.tx-r.g.position.x)*.35;r.g.position.y+=(r.ty-r.g.position.y)*.35;r.g.position.z+=(r.tz-r.g.position.z)*.35;r.g.rotation.y=r.yaw}}else lobbyCam(now);
+  for(const id in rem){const r=rem[id];const px=r.g.position.x,pz=r.g.position.z;r.g.position.x+=(r.tx-px)*.35;r.g.position.y+=(r.ty-r.g.position.y)*.35;r.g.position.z+=(r.tz-pz)*.35;r.g.rotation.y=r.yaw;animChar(r.g,dt,now/1000,Math.hypot(r.g.position.x-px,r.g.position.z-pz)/Math.max(dt,.001))}}else lobbyCam(now);
  for(let i=fx.length-1;i>=0;i--)if(now>fx[i].t){scene.remove(fx[i].o);fx.splice(i,1)}
  updateCrates(now);if(lobbyAv)lobbyAv.visible=st!='play';
  ren.render(scene,cam)}
-buildMap({boxes:[],bounds:mapB,glb:null,name:''});loadCrateModel();pickW(0);requestAnimationFrame(loop);
+buildMap({boxes:[],bounds:mapB,glb:null,name:''});loadCrateModel();loadSoldiers();pickW(0);requestAnimationFrame(loop);
 
 // ===================== LOBBY HUB =====================
 let cfg={sens:1,vol:1};try{Object.assign(cfg,JSON.parse(localStorage.cfg))}catch(e){}
@@ -408,9 +429,9 @@ function openBoard(){const k=prof.k,d=prof.d;openSheet('Leaderboard','<p class=s
 function openInventory(){openSheet('Inventory · starting weapon',WP.map((w,i)=>`<button class="opt${i==startW?' sel':''}" onclick="pickW(${i});openInventory()"><span>${w.n}<small>${w.m} rounds · ${w.auto?'Automatic':'Semi-auto'} · reload ${(w.rl/1000).toFixed(1)}s</small></span>${i==startW?'✓':''}</button>`).join(''))}
 // 3D arena behind the menu + idle soldier (stand-in character, same model used in matches)
 function startLobby3D(info){if(!info.glb||curGlb)return;if(mapG)scene.remove(mapG);mapG=new THREE.Group();scene.add(mapG);curGlb=info.glb;setEnv(true);loadGLB({glb:info.glb},++mapGen,true);
- lobbyAv=mkPlayer('gold');lobbyAv.position.set(AV[0],0,AV[1]);lobbyAv.scale.setScalar(1.12)}
+ lobbyAv=mkPlayer('gold','hd');lobbyAv.position.set(AV[0],0,AV[1])}
 function lobbyCam(now){const t=now/1000;vm.visible=false;
- if(lobbyAv){lobbyAv.rotation.y=Math.atan2(CD[0],CD[1])+.25*Math.sin(t*.5);lobbyAv.scale.y=1.12*(1+.012*Math.sin(t*1.8));lobbyAv.children[2].position.y=1.6+.01*Math.sin(t*1.8)}
+ if(lobbyAv){lobbyAv.rotation.y=Math.atan2(CD[0],CD[1])+.25*Math.sin(t*.5);animChar(lobbyAv,.033,t,0)}
  if(cam.fov!==36){cam.fov=36;cam.updateProjectionMatrix()}
  const sw=.9*Math.sin(t*.22);cam.position.set(AV[0]-CD[0]*5.8-CD[1]*sw,1.35+.06*Math.sin(t*.4),AV[1]-CD[1]*5.8+CD[0]*sw);cam.lookAt(AV[0],.95,AV[1])}
 fetch('/info').then(r=>r.json()).then(i=>{mapInfo=i;renderHub();startLobby3D(i)}).catch(()=>{});
